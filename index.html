@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#191a44">
+<meta name="mobile-web-app-capable" content="yes">
+<title>La garra galáctica</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body {
+  margin: 0; overscroll-behavior: none; -webkit-text-size-adjust: 100%;
+  background: radial-gradient(ellipse at top, #353e83, #191a44 65%, #10122e);
+  color: #f7f8ff; font: 1rem "Trebuchet MS", system-ui, sans-serif;
+}
+main {
+  max-width: 560px; min-height: 100dvh; margin: auto; display: flex; flex-direction: column; gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+           max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+p { margin: 0; text-align: center; }
+
+button {
+  min-height: 48px; min-width: 48px; border: 0; border-radius: 14px;
+  background: #6945b4; box-shadow: 0 3px 0 #462783; color: white;
+  font: inherit; font-weight: bold; cursor: pointer;
+  touch-action: manipulation; -webkit-touch-callout: none; user-select: none;
+}
+button:active { transform: translateY(2px); box-shadow: 0 1px 0 #462783; }
+button:focus-visible { outline: 3px solid #d7ffa6; outline-offset: 3px; }
+button:disabled { opacity: .45; cursor: default; }
+button.on { background: #d7ffa6; color: #20224a; box-shadow: 0 3px 0 #8dbf4e; }
+[data-command] { touch-action: none; }
+
+/* barra superior: Bluetooth · título · pantalla completa */
+.top { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 6px; }
+.top h1 { grid-column: 2; margin: 0; text-align: center; font-size: 1.15rem; }
+.icon { min-width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; background: #231f4d; box-shadow: 0 3px 0 #120f2e; }
+.icon:active { box-shadow: 0 1px 0 #120f2e; }
+.icon svg { width: 22px; height: 22px; fill: none; stroke: #d7ffa6; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#connect { grid-column: 1; background: #d7ffa6; box-shadow: 0 3px 0 #8dbf4e; }
+#connect svg { stroke: #20224a; }
+body.linked #connect { background: #231f4d; box-shadow: 0 3px 0 #120f2e; }
+body.linked #connect svg { stroke: #d7ffa6; }
+#fullscreen { grid-column: 3; }
+#fullscreen[hidden] { display: none; }
+
+/* estado en una sola línea chica */
+.state { min-height: 1.2em; font-size: .82rem; color: #b9bdef; }
+.dot { display: inline-block; width: .55em; height: .55em; margin-right: .35em; border-radius: 50%; background: #e0607f; vertical-align: .08em; }
+body.linked .state { color: #d7ffa6; }
+body.linked .dot { background: #8dd65a; }
+
+/* modo + lado */
+.bar { display: flex; gap: 6px; width: min(100%, 340px); margin: 0 auto; }
+.modes { flex: 1; display: flex; gap: 4px; padding: 4px; background: #231f4d; border-radius: 15px; }
+.modes button { flex: 1; min-height: 38px; border-radius: 11px; background: transparent; box-shadow: none; color: #b9bdef; font-size: .9rem; }
+.modes button.on { background: #6945b4; color: white; box-shadow: 0 2px 0 #462783; }
+.modes button:active { transform: none; }
+#hand { min-width: 46px; min-height: 46px; }
+body.lefty #hand svg { transform: scaleX(-1); }
+
+/* zona de juego: altura a un lado, movimiento en la orilla de la mano dominante */
+.stage { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+body.lefty .stage { flex-direction: row-reverse; }
+.movement { display: flex; justify-content: center; }
+.height { display: flex; flex-direction: column; gap: 8px; }
+.height button { padding: 0 14px; min-height: 68px; font-size: .95rem; }
+
+.stick {
+  position: relative; width: min(58vw, 230px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 50% 32%, #2e3374, #15163a);
+  border: 3px solid #6945b4; box-shadow: inset 0 0 24px #0b0c22;
+  touch-action: none; user-select: none; -webkit-touch-callout: none;
+}
+body:not(.linked) .stick { opacity: .45; }
+.knob {
+  position: absolute; left: 50%; top: 50%; width: 42%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #f1ffd6, #8dbf4e);
+  box-shadow: 0 4px 0 #4a6e24; transform: translate(-50%, -50%);
+  transition: transform .14s ease-out;
+}
+.stick.live .knob { transition: none; }
+.mark { position: absolute; color: #8f97d8; font-size: 1.1rem; font-weight: bold; pointer-events: none; }
+.mark.on { color: #d7ffa6; }
+.mark[data-dir="w"] { top: 4px; left: 50%; transform: translateX(-50%); }
+.mark[data-dir="s"] { bottom: 4px; left: 50%; transform: translateX(-50%); }
+.mark[data-dir="a"] { left: 8px; top: 50%; transform: translateY(-50%); }
+.mark[data-dir="d"] { right: 8px; top: 50%; transform: translateY(-50%); }
+
+.pad { display: grid; grid-template: repeat(3, clamp(54px, 18vw, 70px)) / repeat(3, clamp(54px, 18vw, 70px)); gap: 6px; }
+.pad button { font-size: 1.6rem; }
+.pad [data-command="w"] { grid-area: 1 / 2; }
+.pad [data-command="a"] { grid-area: 2 / 1; }
+.pad [data-command="d"] { grid-area: 2 / 3; }
+.pad [data-command="s"] { grid-area: 3 / 2; }
+
+.actions { display: flex; justify-content: center; gap: 8px; }
+.actions button { flex: 1; max-width: 150px; padding: 0 8px; }
+#stop { background: #aa285d; box-shadow: 0 3px 0 #791a42; }
+#stop:active { box-shadow: 0 1px 0 #791a42; }
+.keys { color: #b9bdef; font-size: .8rem; }
+
+body[data-mode="stick"] .pad, body[data-mode="pad"] .stick { display: none; }
+@media (pointer: coarse) { .keys { display: none; } }
+
+/* horizontal (modo principal de juego): altura | menú y acciones | movimiento, a toda la altura */
+@media (orientation: landscape) {
+  main {
+    max-width: 1100px; height: 100dvh; min-height: 0; display: grid; gap: 10px 16px;
+    grid-template-columns: minmax(96px, 16vw) minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr auto auto;
+    grid-template-areas: "height top move" "height bar move" "height state move" "height actions move" "height keys move";
+  }
+  body.lefty main {
+    grid-template-columns: auto minmax(0, 1fr) minmax(96px, 16vw);
+    grid-template-areas: "move top height" "move bar height" "move state height" "move actions height" "move keys height";
+  }
+  .stage { display: contents; }
+  .top { grid-area: top; }
+  .top h1 { font-size: clamp(.95rem, 2.3vw, 1.4rem); }
+  .bar { grid-area: bar; width: 100%; max-width: 400px; }
+  .state { grid-area: state; align-self: center; font-size: clamp(.85rem, 2vw, 1.15rem); }
+  .actions { grid-area: actions; }
+  .actions button { max-width: none; min-height: min(24dvh, 120px); font-size: clamp(.95rem, 2vw, 1.25rem); }
+  .keys { grid-area: keys; }
+  .height { grid-area: height; align-self: stretch; gap: 12px; }
+  .height button { flex: 1; min-height: 0; padding: 0 8px; font-size: clamp(1rem, 2.2vw, 1.4rem); }
+  .movement { grid-area: move; align-self: center; }
+  .stick { width: min(84dvh, 38vw, 460px); }
+  .mark { font-size: 1.5rem; }
+  .pad { --cell: min(26dvh, 12.5vw, 140px); grid-template: repeat(3, var(--cell)) / repeat(3, var(--cell)); gap: 8px; }
+  .pad button { font-size: 2rem; }
+}
+</style>
+</head><body>
+<main>
+  <header class="top">
+    <button class="icon" id="connect" aria-label="Conectar por Bluetooth" title="Conectar por Bluetooth">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11"/></svg>
+    </button>
+    <h1>La garra galáctica</h1>
+    <button class="icon" id="fullscreen" aria-label="Pantalla completa" title="Pantalla completa" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+  </header>
+
+  <p class="state"><span class="dot" aria-hidden="true"></span><span id="status" role="status">Desconectada</span></p>
+
+  <div class="bar">
+    <div class="modes" role="group" aria-label="Modo de control">
+      <button data-mode="stick" aria-pressed="true">Joystick</button>
+      <button data-mode="pad" aria-pressed="false">Botones</button>
+    </div>
+    <button class="icon" id="hand" aria-label="Cambiar el joystick de lado (zurdo)" title="Cambiar de lado" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M16 3l4 4-4 4M20 17H4M8 13l-4 4 4 4"/></svg>
+    </button>
+  </div>
+
+  <div class="stage">
+    <div class="height">
+      <button data-command="q" aria-label="Subir la garra">↑ Subir</button>
+      <button data-command="e" aria-label="Bajar la garra">↓ Bajar</button>
+    </div>
+    <div class="movement">
+      <div class="stick" id="stick" role="application" aria-label="Joystick de movimiento X e Y">
+        <span class="mark" data-dir="w">↑</span>
+        <span class="mark" data-dir="a">←</span>
+        <span class="mark" data-dir="d">→</span>
+        <span class="mark" data-dir="s">↓</span>
+        <span class="knob" id="knob"></span>
+      </div>
+      <div class="pad">
+        <button data-command="w" aria-label="Mover hacia arriba">↑</button>
+        <button data-command="a" aria-label="Mover a la izquierda">←</button>
+        <button data-command="d" aria-label="Mover a la derecha">→</button>
+        <button data-command="s" aria-label="Mover hacia abajo">↓</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button data-command="c">Agarrar</button>
+    <button data-command="o">Soltar</button>
+    <button id="stop">Parar</button>
+  </div>
+  <p class="keys">WASD mover · Q/E subir o bajar · C agarrar · O soltar · Esc parar</p>
+</main>
+<script>
+const SERVICE = '0000ffe0-0000-1000-8000-00805f9b34fb';
+const CHARACTERISTIC = '0000ffe1-0000-1000-8000-00805f9b34fb';
+const KEEPALIVE = 85;      // ms entre repeticiones (el Arduino se detiene a los 240 ms)
+const DEADZONE = 0.22;     // zona muerta del joystick
+const HYSTERESIS = 1.25;   // evita saltos de eje cerca de las diagonales
+const KEYS = 'wasdqeco';
+const LABELS = {
+  w: '↑ arriba', s: '↓ abajo', a: '← izquierda', d: '→ derecha',
+  q: '↑ subiendo', e: '↓ bajando', c: 'cerrando garra', o: 'abriendo garra'
+};
+
+const connectButton = document.querySelector('#connect');
+const statusText = document.querySelector('#status');
+const stick = document.querySelector('#stick');
+const knob = document.querySelector('#knob');
+const handButton = document.querySelector('#hand');
+const holdButtons = [...document.querySelectorAll('[data-command]')];
+const controls = [...holdButtons, document.querySelector('#stop')];
+const marks = [...document.querySelectorAll('[data-dir]')];
+const modeButtons = [...document.querySelectorAll('[data-mode]')];
+
+let device = null, channel = null, active = null, wakeLock = null;
+let writing = false, pending = null, stickPointer = null;
+let message = 'Desconectada', flashTimer = null;
+
+/* ---------- pantalla ---------- */
+
+function paint() {
+  const command = active ? active.command : null;
+  for (const button of holdButtons) button.classList.toggle('on', button.dataset.command === command);
+  for (const mark of marks) mark.classList.toggle('on', mark.dataset.dir === command);
+  if (!flashTimer) statusText.textContent = command ? LABELS[command] : message;
+}
+
+function showConnection(text) {
+  message = text;
+  for (const button of controls) button.disabled = !channel;
+  const label = channel ? 'Desconectar Bluetooth' : 'Conectar por Bluetooth';
+  connectButton.setAttribute('aria-label', label);
+  connectButton.title = label;
+  document.body.classList.toggle('linked', !!channel);
+  paint();
+}
+
+function flash(text) {
+  clearTimeout(flashTimer);
+  statusText.textContent = text;
+  flashTimer = setTimeout(() => { flashTimer = null; paint(); }, 2500);
+}
+
+/* ---------- envío ---------- */
+
+async function send(command) {
+  if (!channel) return;
+  pending = command;
+  if (writing) return;
+  writing = true;
+  try {
+    while (channel && pending !== null) {
+      const packet = new Uint8Array([pending.charCodeAt(0)]);
+      pending = null;
+      if (channel.properties.writeWithoutResponse) await channel.writeValueWithoutResponse(packet);
+      else await channel.writeValueWithResponse(packet);
+    }
+  } catch {
+    reset('Se perdió la conexión');
+  } finally {
+    writing = false;
+  }
+}
+
+function hold(command, input) {
+  if (!channel || !command) return;
+  if (active && active.input !== input) return;   // otro control manda
+  if (active && active.command === command) return;
+  active = {command, input};
+  send(command);
+  paint();
+  if (navigator.vibrate) navigator.vibrate(8);
+}
+
+function release(input) {
+  if (input !== undefined && (!active || active.input !== input)) return;
+  active = null;
+  send('!');
+  paint();
+}
+
+setInterval(() => { if (active) send(active.command); }, KEEPALIVE);
+
+/* ---------- Bluetooth ---------- */
+
+async function keepAwake() {
+  if (!navigator.wakeLock) return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch {}
+}
+
+function reset(text) {
+  const previous = device;
+  device = channel = active = null;
+  pending = null;
+  stickPointer = null;
+  knob.style.transform = '';
+  stick.classList.remove('live');
+  if (previous && previous.gatt.connected) previous.gatt.disconnect();
+  if (wakeLock) { try { wakeLock.release(); } catch {} wakeLock = null; }
+  showConnection(text);
+}
+
+connectButton.onclick = async () => {
+  if (channel) {
+    release();
+    reset('Desconectada');
+    return;
+  }
+  if (!navigator.bluetooth) {
+    showConnection('Sin Web Bluetooth: usa Chrome en Android');
+    return;
+  }
+  connectButton.disabled = true;
+  showConnection('Buscando HM-10…');
+  try {
+    const selected = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true, optionalServices: [SERVICE]
+    });
+    device = selected;
+    selected.addEventListener('gattserverdisconnected', () => {
+      if (device === selected) reset('Desconectada');
+    });
+    const server = await selected.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE);
+    const writable = await service.getCharacteristic(CHARACTERISTIC);
+    if (device !== selected || !selected.gatt.connected) throw new Error();
+    channel = writable;
+    keepAwake();
+    showConnection('Conectado · ' + (selected.name || 'HM-10'));
+  } catch (error) {
+    reset(error && error.name === 'NotFoundError' ? 'No elegiste módulo' : 'No se pudo conectar. ¿HM-10 encendido?');
+  } finally {
+    connectButton.disabled = false;
+  }
+};
+
+/* ---------- joystick ---------- */
+
+function direction(dx, dy) {
+  if (Math.hypot(dx, dy) < DEADZONE) return null;
+  const current = active ? active.command : null;
+  let vertical = Math.abs(dy) > Math.abs(dx);
+  if (current === 'a' || current === 'd') vertical = Math.abs(dy) > Math.abs(dx) * HYSTERESIS;
+  else if (current === 'w' || current === 's') vertical = Math.abs(dy) * HYSTERESIS > Math.abs(dx);
+  return vertical ? (dy < 0 ? 'w' : 's') : (dx > 0 ? 'd' : 'a');
+}
+
+function track(event) {
+  const box = stick.getBoundingClientRect();
+  const radius = box.width / 2;
+  let dx = (event.clientX - box.left - radius) / radius;
+  let dy = (event.clientY - box.top - radius) / radius;
+  const distance = Math.hypot(dx, dy);
+  if (distance > 1) { dx /= distance; dy /= distance; }
+  const travel = radius * 0.54;
+  knob.style.transform = `translate(calc(-50% + ${dx * travel}px), calc(-50% + ${dy * travel}px))`;
+  const command = direction(dx, dy);
+  if (command) hold(command, event.pointerId);
+  else release(event.pointerId);
+}
+
+stick.addEventListener('pointerdown', event => {
+  if (!channel || stickPointer !== null || event.button !== 0) return;
+  stickPointer = event.pointerId;
+  try { stick.setPointerCapture(event.pointerId); } catch {}
+  stick.classList.add('live');
+  track(event);
+});
+stick.addEventListener('pointermove', event => {
+  if (event.pointerId === stickPointer) track(event);
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  stick.addEventListener(type, event => {
+    if (event.pointerId !== stickPointer) return;
+    stickPointer = null;
+    stick.classList.remove('live');
+    knob.style.transform = '';
+    release(event.pointerId);
+  });
+}
+
+/* ---------- botones ---------- */
+
+for (const button of holdButtons) {
+  button.title = 'Mantén presionado';
+  button.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    hold(button.dataset.command, event.pointerId);
+    try { button.setPointerCapture(event.pointerId); } catch {}
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    button.addEventListener(type, event => release(event.pointerId));
+  }
+  button.addEventListener('keydown', event => {
+    if (event.key !== ' ' && event.key !== 'Enter') return;
+    event.preventDefault();
+    if (!event.repeat) hold(button.dataset.command, button);
+  });
+  button.addEventListener('keyup', () => release(button));
+  button.addEventListener('blur', () => release(button));
+}
+for (const element of [...controls, stick]) {
+  element.addEventListener('contextmenu', event => event.preventDefault());
+}
+document.querySelector('#stop').onclick = () => release();
+
+/* ---------- teclado y seguridad ---------- */
+
+window.addEventListener('keydown', event => {
+  if (event.key === 'Escape') { release(); return; }
+  const key = event.key.toLowerCase();
+  if (!channel || event.ctrlKey || event.altKey || event.metaKey || key.length !== 1 || !KEYS.includes(key)) return;
+  event.preventDefault();
+  if (!event.repeat) hold(key, key);
+});
+window.addEventListener('keyup', event => release(event.key.toLowerCase()));
+window.addEventListener('blur', () => release());
+window.addEventListener('pagehide', () => release());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) release();
+  else if (channel) keepAwake();
+});
+
+/* ---------- pantalla completa ---------- */
+
+const fullscreenButton = document.querySelector('#fullscreen');
+const fullscreenIcon = fullscreenButton.querySelector('path');
+const page = document.documentElement;
+const requestFull = page.requestFullscreen || page.webkitRequestFullscreen;
+const exitFull = document.exitFullscreen || document.webkitExitFullscreen;
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+
+function paintFullscreen() {
+  const full = isFull();
+  fullscreenIcon.setAttribute('d', full
+    ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'    // flechas hacia adentro: salir
+    : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5');  // esquinas hacia afuera: entrar
+  const label = full ? 'Salir de pantalla completa' : 'Pantalla completa';
+  fullscreenButton.setAttribute('aria-label', label);
+  fullscreenButton.title = label;
+}
+
+if (requestFull) {
+  fullscreenButton.hidden = false;
+  fullscreenButton.onclick = async () => {
+    try {
+      if (isFull()) await exitFull.call(document);
+      else {
+        await requestFull.call(page, {navigationUI: 'hide'});
+        // se juega en horizontal: fija la orientación mientras dure la pantalla completa
+        try { await screen.orientation.lock('landscape'); } catch {}
+      }
+    } catch {
+      flash('Pantalla completa no permitida');
+    }
+  };
+  document.addEventListener('fullscreenchange', paintFullscreen);
+  document.addEventListener('webkitfullscreenchange', paintFullscreen);
+}
+
+/* ---------- modo y mano (se recuerdan) ---------- */
+
+function remember(key, value) { try { localStorage.setItem(key, value); } catch {} }
+function recall(key) { try { return localStorage.getItem(key); } catch { return null; } }
+
+function setMode(mode) {
+  document.body.dataset.mode = mode;
+  for (const button of modeButtons) {
+    const chosen = button.dataset.mode === mode;
+    button.classList.toggle('on', chosen);
+    button.setAttribute('aria-pressed', chosen);
+  }
+  remember('garra-modo', mode);
+  release();
+}
+for (const button of modeButtons) button.onclick = () => setMode(button.dataset.mode);
+
+function setHand(lefty) {
+  document.body.classList.toggle('lefty', lefty);
+  handButton.setAttribute('aria-pressed', lefty);
+  remember('garra-mano', lefty ? 'izquierda' : 'derecha');
+}
+handButton.onclick = () => {
+  setHand(!document.body.classList.contains('lefty'));
+  flash(document.body.classList.contains('lefty') ? 'Movimiento a la izquierda' : 'Movimiento a la derecha');
+};
+
+setMode(recall('garra-modo') === 'pad' ? 'pad' : 'stick');
+setHand(recall('garra-mano') === 'izquierda');
+showConnection(navigator.bluetooth ? 'Desconectada · toca el ícono Bluetooth'
+  : 'Sin Web Bluetooth: usa Chrome en Android');
+</script></body></html>
